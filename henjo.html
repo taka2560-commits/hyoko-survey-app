@@ -88,6 +88,10 @@
         table.sheet td.g-top, table.sheet th.g-top { border-top: 1.4px solid #000; }
         table.sheet td.rb, table.sheet th.rb { border-right: 1.2px solid #000; }
         table.sheet .bold { font-weight: 700; }
+        /* 敷地境界杭の表（Excel と同じ X=緑・Y=青の行色） */
+        .kui table.sheet td { height: 5.2mm; padding: 0 0.5mm; font-size: 6.6pt; }
+        .kui table.sheet td.g-bottom { border-bottom: 1.4px solid #000; }
+        .k-x { background: #E2EFDA; } .k-y { background: #D9E1F2; }
         table.sheet .blue { color: #0000FF; }
         table.sheet .tx-x { color: #1F4E79; } table.sheet .tx-y { color: #375623; } table.sheet .tx-z { color: #843C0C; }
         .notes { font-size: 7pt; line-height: 1.45; }
@@ -113,14 +117,15 @@
 
 <div id="app" class="h-full flex flex-col p-1.5 md:p-2 gap-1.5 overflow-hidden">
     <!-- ヘッダー -->
-    <div class="shrink-0 bg-slate-100 dark:bg-slate-900 p-1.5 md:p-2 rounded-xl border-2 border-slate-950 dark:border-slate-800 shadow flex flex-wrap items-center gap-1">
-        <a href="index.html" class="bg-slate-200 dark:bg-slate-800 px-2 py-1.5 rounded border-2 border-slate-950 dark:border-slate-700 text-[10px] md:text-xs font-black">← 標高管理</a>
-        <div class="font-black text-xs md:text-sm text-slate-950 dark:text-yellow-400 leading-tight mr-auto">
-            OSR 水辺変状計測<br><span id="hdr-asof" class="text-[10px] font-bold text-slate-600 dark:text-slate-400"></span>
+    <div class="shrink-0 bg-slate-100 dark:bg-slate-900 p-1.5 rounded-xl border-2 border-slate-950 dark:border-slate-800 shadow">
+        <div class="flex items-center gap-1">
+            <a href="index.html" class="shrink-0 bg-slate-200 dark:bg-slate-800 px-2 py-1.5 rounded border-2 border-slate-950 dark:border-slate-700 text-[10px] md:text-xs font-black">← 標高</a>
+            <div id="hdr-asof" class="flex-1 min-w-0 px-1 text-[10px] md:text-xs font-bold leading-tight text-slate-700 dark:text-slate-300"></div>
+            <button onclick="openPrint()" class="shrink-0 bg-blue-600 hover:bg-blue-700 text-white font-black text-[10px] md:text-xs py-1.5 px-2 rounded-lg border-2 border-blue-800 shadow active:scale-95">📄 A3出力</button>
+            <button onclick="openHelp()" aria-label="説明" class="shrink-0 bg-indigo-600 text-white font-black text-[10px] md:text-xs py-1.5 px-2 rounded-lg border-2 border-indigo-800 shadow active:scale-95">❓</button>
+            <button id="theme-btn" onclick="toggleTheme()" aria-label="明暗切替" class="shrink-0 bg-slate-200 dark:bg-slate-800 font-black text-[10px] md:text-xs py-1.5 px-2 rounded border-2 border-slate-950 dark:border-slate-700 active:scale-95">🌙</button>
         </div>
-        <button onclick="openPrint()" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-[10px] md:text-xs py-1.5 px-2 rounded-lg border-2 border-blue-800 shadow active:scale-95">📄 A3出力</button>
-        <button onclick="openHelp()" class="bg-indigo-600 text-white font-black text-[10px] md:text-xs py-1.5 px-2 rounded-lg border-2 border-indigo-800 shadow active:scale-95">❓ 説明</button>
-        <button id="theme-btn" onclick="toggleTheme()" class="bg-slate-200 dark:bg-slate-800 font-black text-[10px] md:text-xs py-1.5 px-2 rounded border-2 border-slate-950 dark:border-slate-700 active:scale-95">🌙</button>
+        <div id="mode-switch" class="grid grid-cols-2 gap-1 mt-1.5"></div>
     </div>
 
     <!-- タブ -->
@@ -192,10 +197,26 @@
 <div id="help-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 bg-black/70">
     <div class="bg-white dark:bg-slate-900 border-2 border-slate-950 dark:border-slate-700 rounded-2xl p-4 w-full max-w-lg shadow-2xl max-h-[90vh] flex flex-col">
         <div class="flex justify-between items-center mb-2">
-            <h3 class="font-black text-sm text-blue-700 dark:text-yellow-400">水辺変状計測 取扱説明</h3>
+            <h3 id="help-title" class="font-black text-sm text-blue-700 dark:text-yellow-400"></h3>
             <button onclick="closeHelp()" class="text-xl font-black">✕</button>
         </div>
-        <div class="overflow-y-auto text-[11px] leading-relaxed font-bold space-y-2">
+        <div id="help-kyokai" class="hidden overflow-y-auto text-[11px] leading-relaxed font-bold space-y-2">
+            <p>隣接敷地境界杭 9点（501・K42・B6-80・B6-43・B6-42・B6-41・B6-40・K41・KK2）を測定点とする。トータルステーションを使用し、影響範囲外にある公共3級基準点から座標計測を行い、X・Yを記録する。初期値：2026年10月24日計測。計測頻度：1回／月。</p>
+            <p class="text-blue-700 dark:text-sky-400">■ 毎月の作業手順</p>
+            <ol class="list-decimal pl-5 space-y-1">
+                <li>回を選び、黄色の<b>計測日</b>を入力。</li>
+                <li>「取込」タブに 点名・X・Y を貼り付けて「▶ 取込実行」。点名の並び順は問わない。SIMA・CSV・タブ区切りのどれでもよい（Z があっても無視する）。</li>
+                <li>現場で直接入力する場合は「管理表」の<b>🔢 テンキーで計測値を入力</b>。ENTER で X→Y→次の杭。</li>
+                <li>「管理表」で変位を確認し、「📄 A3出力」で提出用の表（Excel と同じ様式・A3横1枚・9回分）を印刷 / PDF保存。</li>
+                <li>「取込」タブの「📋 Excelの読取タブ用にコピー」で、Excel へもそのまま貼り付けできる。</li>
+            </ol>
+            <p class="text-blue-700 dark:text-sky-400">■ 表の見方</p>
+            <p>初期値との差＝計測値−初期値（mm）。前回との差＝計測値−前回の計測値（第1回は初期値との差と同じ、前回が空欄なら空欄）。変位方向 X：↑（北）／↓（南）、Y：→（東）／←（西）、-：変位なし。</p>
+            <p>管理基準：Excel に定めがないため未設定（色判定なし）。「基準」タブで注意値・管理値を入れると、黄・赤の判定とグラフの基準線が付く。</p>
+            <p class="text-slate-500">原本：OSR-水辺工事に伴う敷地境界杭変状計測.xlsx（株式会社テクノライン）の計算式・様式を移植。</p>
+        </div>
+        <div id="help-mizube" class="hidden overflow-y-auto text-[11px] leading-relaxed font-bold space-y-2">
+            <p>計測実施期間：2026年10月23日〜2028年11月。計測頻度：月1回（変位影響がある際は、協議の上頻度決定）。計測項目：各測点 X・Y および Z（OP）。</p>
             <p>管理対象：計測用BM 2点（BM-1・BM-2）＋水辺変状計測点 16点（ML1-1〜ML8-2）＝提出18点。補助計測点 8点（ML1-3〜ML8-3）は社内管理のみ（提出しない）。初期値：2026年10月23日計測。計測回：第1回〜第36回（月1回で約3年分）。</p>
             <p class="text-blue-700 dark:text-sky-400">■ 毎月の作業手順</p>
             <ol class="list-decimal pl-5 space-y-1">
@@ -205,7 +226,7 @@
                 <li>ファイルを読込むか、テキストを貼り付けて「▶ 取込実行」。SIMA・CSV・タブ区切りを自動判別。G00/Z00/A00/A99 行もそのままでよい。</li>
                 <li>見出しが「✓取込完了」、判定がすべて「OK」なら完了。OK以外は下の判定表を見て修正し再取込。</li>
                 <li>「管理表」で変状を確認。初期値との差が注意値以上＝黄、管理値以上＝赤。管理値超過は再計測のうえ元請へ報告。</li>
-                <li>「📄 A3出力」→ 表示開始回を選んで印刷 / PDF保存。1枚目＝表、2枚目＝経年変化グラフ（A3横2枚）。</li>
+                <li>「📄 A3出力」→ 表示開始回を選んで印刷 / PDF保存。測点配置図・管理表・経年変化グラフ（A3横3枚。配置図は外すことも可）。</li>
                 <li>月に1回「基準」タブの「💾 バックアップ保存」でデータを保存。</li>
             </ol>
             <p class="text-blue-700 dark:text-sky-400">■ 判定の見方</p>
@@ -224,7 +245,7 @@
             <p class="text-blue-700 dark:text-sky-400">■ 表の見方</p>
             <p>初期値との差＝計測値−初期値（mm、四捨五入）。前回との差＝計測値−前回の計測値（第1回は初期値との差と同じ、前回が空欄なら空欄）。変位方向 X：＋（北）／−（南）、Y：＋（東）／−（西）、Z：↑（上昇）／↓（沈下）、±0：変位なし。</p>
             <p>測点が亡失した場合は計測値を空欄のままにし、備考（工程）に「○○亡失」と記入。</p>
-            <p class="text-slate-500">原本：20261024_OSR水辺変状計測.xlsx（株式会社テクノライン）の計算式・判定・様式を移植。</p>
+            <p class="text-slate-500">原本：OSR水辺変状計測.xlsx（株式会社テクノライン。2026年12月7日 第1回まで反映済み）の計算式・判定・様式を移植。</p>
         </div>
     </div>
 </div>
@@ -232,11 +253,11 @@
 <!-- ==================== A3 印刷プレビュー ==================== -->
 <div id="print-overlay" class="hidden fixed inset-0 z-50 bg-slate-700 overflow-auto p-2">
     <div class="no-print sticky top-0 left-0 z-10 bg-slate-900 text-white p-2 rounded-lg mb-2 flex flex-wrap items-center gap-2 shadow-lg">
-        <span class="text-xs font-black text-yellow-400">📄 A3横 2枚（表・グラフ）</span>
+        <span id="print-title" class="text-xs font-black text-yellow-400"></span>
         <label class="text-xs font-black flex items-center gap-1">表示開始回▶
             <select id="print-start" onchange="setPrintStart(this.value)" class="text-black text-xs font-black rounded px-1 py-1"></select>
         </label>
-        <label class="text-xs font-black flex items-center gap-1"><input type="checkbox" id="print-map" onchange="setPrintMap(this.checked)"> 配置図（全体図）を添付</label>
+        <label id="print-map-label" class="text-xs font-black flex items-center gap-1"><input type="checkbox" id="print-map" onchange="setPrintMap(this.checked)"> 測点配置図を添付</label>
         <label class="text-xs font-black flex items-center gap-1"><input type="checkbox" id="print-fit" onchange="applyPrintZoom()" checked> 画面に合わせる</label>
         <div class="ml-auto flex gap-1.5">
             <button id="pdf-btn" onclick="downloadPDF()" class="bg-emerald-600 text-white font-black text-xs py-1.5 px-2.5 rounded border border-emerald-700 active:scale-95">📥 PDF保存</button>
@@ -253,8 +274,36 @@
 <input type="file" id="file-restore" accept=".json,application/json" class="hidden" onchange="restoreJSON(event)">
 
 <script>
-const C = window.HenjoCore;
-const STORE_KEY = 'henjo_state_v1';
+// 水辺変状計測と敷地境界杭変状計測を1つの画面で切り替える（henjo.html / henjo.html#kyokai）
+const MODES = {
+    mizube: {
+        core: window.HenjoCore, title: 'OSR 水辺変状計測', short: '🌊 水辺', file: 'OSR水辺変状計測',
+        storeKey: 'henjo_state_v1', tabKey: 'henjo_tab', app: 'henjo', printTitle: '📄 A3横（配置図・表・グラフ）',
+        mainLabel: '提出18点', importExample: 'A01,1,BM-1,-147735.684,-51507.098,8.240,&#10;または&#10;ML1-1,-147795.340,-51456.801,7.291',
+        remarksExample: '例：○○工事開始、ML3-2亡失',
+        initNote: '測点配置図・水辺変状計測基準座標図（2026.10.24）および Excel 原本の座標値。X＝南北（北が＋）、Y＝東西（東が＋）、Z＝標高（OP）。',
+        maps: [
+            { id: 'ichizu', label: '測点配置図', title: '変状計測測点配置図（2026.10.24 / S=1:2500 / A3）', img: 'henjo_ichizu.jpg', pdf: 'henjo_ichizu.pdf' },
+            { id: 'kijun', label: '基準座標図（拡大図）', title: '水辺変状計測基準座標図（2026.10.24 / 全体図 S=1:5000・拡大図 S=1:1500 / A3）', img: 'henjo_haichi.jpg', pdf: 'henjo_haichi.pdf' }
+        ]
+    },
+    kyokai: {
+        core: window.KyokaiCore, title: 'OSR 敷地境界杭変状計測', short: '🚩 敷地境界杭', file: 'OSR敷地境界杭変状計測',
+        storeKey: 'kyokai_state_v1', tabKey: 'kyokai_tab', app: 'kyokai', printTitle: '📄 A3横 1枚（Excelと同じ様式）',
+        mainLabel: '境界杭9点', importExample: '501,-148127.416,-51577.326&#10;または&#10;A01,1,501,-148127.416,-51577.326,,',
+        remarksExample: '例：○○工事開始、B6-41亡失',
+        initNote: 'Excel 原本の座標値。X＝南北（北が＋）、Y＝東西（東が＋）。',
+        maps: [{ id: 'kui', label: '測点配置図', title: '敷地境界杭 測点配置図', img: 'kyokai_haichi.png', pdf: '' }]
+    }
+};
+const MODE = location.hash === '#kyokai' ? 'kyokai' : 'mizube';
+const M = MODES[MODE];
+const C = M.core;
+const HAS_AUX = C.AUX_POINTS.length > 0;
+const HAS_Z = C.COMPS.indexOf('z') >= 0;
+window.addEventListener('hashchange', () => location.reload());
+document.title = M.title;
+const STORE_KEY = M.storeKey;
 const TABS = [
     { id: 'table',    label: '管理表' },
     { id: 'import',   label: '取込' },
@@ -264,18 +313,24 @@ const TABS = [
 ];
 
 let state = loadState();
-let currentTab = localStorage.getItem('henjo_tab') || 'table';
+let currentTab = localStorage.getItem(M.tabKey) || 'table';
 let tableKind = 'main';     // main=提出18点 / aux=補助8点
 let graphKind = 'ml';       // ml=16点 / bm / aux
 let mapZoom = 1;
+let mapKind = M.maps[0].id;
 let isDark = localStorage.getItem('survey_dark_mode') === 'true';
 
 function loadState() {
+    let st = null;
     try {
         const s = localStorage.getItem(STORE_KEY);
-        if (s) return C.normalizeState(JSON.parse(s));
+        if (s) st = C.normalizeState(JSON.parse(s));
     } catch (e) { console.error(e); }
-    const st = C.createState();
+    if (!st) st = C.createState();
+    // 提出済み Excel の計測値（第1回 2026/12/7）を反映。入力済みの値は上書きしない
+    const before = st.seedRev || 0;
+    C.applySeeds(st);
+    if (st.seedRev !== before) localStorage.setItem(STORE_KEY, JSON.stringify(st));
     return st;
 }
 function saveState() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
@@ -300,6 +355,39 @@ function toggleTheme() {
 }
 
 // ==================== 共通UI ====================
+function renderModeSwitch() {
+    document.getElementById('mode-switch').innerHTML = Object.keys(MODES).map(k => {
+        const on = k === MODE;
+        const cls = on ? 'bg-orange-500 text-white border-orange-800' : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-300 border-slate-950 dark:border-slate-700';
+        return `<a href="henjo.html${k === 'kyokai' ? '#kyokai' : '#mizube'}" ${on ? 'aria-current="page"' : ''} class="text-center py-1.5 rounded-lg border-2 text-[11px] md:text-xs font-black ${cls}">${MODES[k].short}</a>`;
+    }).join('');
+}
+
+// アプリの入力値と提出済み Excel が食い違うときの選択
+function seedBanner() {
+    return (state.seedConflicts || []).map(rev => {
+        const sd = C.findSeed(rev);
+        if (!sd) return '';
+        const cmp = C.compareSeed(state, sd);
+        const list = cmp.diffs.slice(0, 5).map(d => `${d.name} ${C.COMP_LABEL[d.comp]}：アプリ ${d.app === null ? '空欄' : d.app.toFixed(3)} ／ Excel ${d.excel.toFixed(3)}`);
+        if (cmp.dateDiff) list.unshift(`計測日：アプリ ${C.fmtSlash(cmp.appDate)} ／ Excel ${C.fmtSlash(sd.date)}`);
+        return `<div class="mb-2 p-2 rounded-lg border-2 border-red-600 bg-red-50 dark:bg-red-950/40 text-[11px] font-black">
+            ⚠ 第${sd.round}回に入力済みの値が、提出済み Excel（${C.fmtSlash(sd.date)}）と違います（${cmp.diffs.length}か所）。
+            <div class="num font-bold text-[10px] my-1">${list.map(esc).join('<br>')}${cmp.diffs.length > 5 ? '<br>ほか' : ''}</div>
+            <div class="flex gap-1.5">
+                <button onclick="chooseSeed(${rev}, true)" class="flex-1 bg-emerald-600 text-white py-2 rounded border-2 border-emerald-800 active:scale-95">Excelの値にする</button>
+                <button onclick="chooseSeed(${rev}, false)" class="flex-1 bg-slate-200 dark:bg-slate-800 py-2 rounded border-2 border-slate-950 dark:border-slate-700 active:scale-95">アプリの値を残す</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+function chooseSeed(rev, useExcel) {
+    if (useExcel) localStorage.setItem(STORE_KEY + '_before_seed' + rev, JSON.stringify(state));
+    C.resolveSeed(state, rev, useExcel);
+    saveState();
+    render();
+}
+
 function renderTabs() {
     document.getElementById('tabs').innerHTML = TABS.map(t => {
         const on = t.id === currentTab;
@@ -313,7 +401,7 @@ function renderTabs() {
 
 function switchTab(id) {
     currentTab = id;
-    localStorage.setItem('henjo_tab', id);
+    localStorage.setItem(M.tabKey, id);
     render();
     document.getElementById('view').scrollTop = 0;
 }
@@ -328,7 +416,7 @@ function renderRoundBar() {
     sel.innerHTML = html;
     document.getElementById('round-date').value = state.rounds[state.currentRound - 1].date || '';
     const asof = C.asOfDate(state);
-    document.getElementById('hdr-asof').innerText = (asof ? C.fmtJP(asof) + '時点' : '') + '　計測済 ' + C.measuredCount(state) + '回';
+    document.getElementById('hdr-asof').innerHTML = (asof ? C.fmtJP(asof) + '時点' : '') + '<br>計測済 ' + C.measuredCount(state) + '回';
 }
 
 function setRound(v) { state.currentRound = C.normalizeState({ currentRound: v }).currentRound; saveState(); render(); }
@@ -343,8 +431,8 @@ function render() {
     renderTabs();
     renderRoundBar();
     const v = document.getElementById('view');
-    if (currentTab === 'table') v.innerHTML = viewTable();
-    else if (currentTab === 'import') v.innerHTML = viewImport();
+    if (currentTab === 'table') v.innerHTML = seedBanner() + viewTable();
+    else if (currentTab === 'import') v.innerHTML = seedBanner() + viewImport();
     else if (currentTab === 'graph') v.innerHTML = viewGraph();
     else if (currentTab === 'map') v.innerHTML = viewMap();
     else v.innerHTML = viewSettings();
@@ -359,17 +447,20 @@ function viewTable() {
     const s = state.settings;
     const seg = (k, label) => `<button onclick="tableKind='${k}';render()" class="flex-1 py-1.5 text-[11px] font-black rounded border-2 border-slate-950 dark:border-slate-700 ${tableKind === k ? 'bg-slate-900 text-white dark:bg-yellow-400 dark:text-black' : 'bg-white dark:bg-slate-900'}">${label}</button>`;
 
+    const chip = (name, w, l) => (C.isNum(w) || C.isNum(l))
+        ? `<span class="px-2 py-1 rounded border border-slate-400">${name}${C.isNum(w) ? ` 注意<span class="lv-warn px-1 mx-0.5">${w}</span>` : ''}${C.isNum(l) ? ` 管理<span class="lv-limit px-1 mx-0.5">${l}</span>` : ''}mm</span>` : '';
+    const chips = chip('XY', s.xyWarn, s.xyLimit) + (HAS_Z ? chip('Z', s.zWarn, s.zLimit) : '');
     let html = `
-    <div class="flex gap-1 mb-2">${seg('main', '変状計測（提出18点）')}${seg('aux', '補助点-3（社内8点）')}</div>
+    ${HAS_AUX ? `<div class="flex gap-1 mb-2">${seg('main', '変状計測（提出18点）')}${seg('aux', '補助点-3（社内8点）')}</div>` : ''}
     <div class="flex flex-wrap gap-1 items-center mb-2 text-[11px] font-black">
-        <span class="px-2 py-1 rounded border border-slate-400">XY 注意<span class="lv-warn px-1 mx-0.5">${s.xyWarn}</span>管理<span class="lv-limit px-1 mx-0.5">${s.xyLimit}</span>mm</span>
-        <span class="px-2 py-1 rounded border border-slate-400">Z 注意<span class="lv-warn px-1 mx-0.5">${s.zWarn}</span>管理<span class="lv-limit px-1 mx-0.5">${s.zLimit}</span>mm</span>
+        ${chips ? `${chips}
         <span class="px-2 py-1 rounded ${al.limit ? 'lv-limit' : 'bg-slate-100 dark:bg-slate-800'}">管理値超過 ${al.limit}</span>
-        <span class="px-2 py-1 rounded ${al.warn ? 'lv-warn' : 'bg-slate-100 dark:bg-slate-800'}">注意値超過 ${al.warn}</span>
+        <span class="px-2 py-1 rounded ${al.warn ? 'lv-warn' : 'bg-slate-100 dark:bg-slate-800'}">注意値超過 ${al.warn}</span>` : `<span class="px-2 py-1 rounded border border-slate-400 text-slate-600 dark:text-slate-400">管理基準 未設定（色判定なし）</span>`}
+        <span class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800">${maxText(r, pts)}</span>
     </div>
-    <button onclick="openKeypadNext()" class="w-full mb-2 bg-emerald-600 text-white font-black text-sm py-2.5 rounded-lg border-2 border-emerald-800 shadow active:scale-95">🔢 テンキーで計測値を入力（${tableKind === 'main' ? '提出18点' : '補助点8点'}）</button>
+        <button onclick="openKeypadNext()" class="w-full mb-2 bg-emerald-600 text-white font-black text-sm py-2.5 rounded-lg border-2 border-emerald-800 shadow active:scale-95">🔢 テンキーで計測値を入力（${tableKind === 'main' ? M.mainLabel : '補助点8点'}）</button>
     <label class="flex items-center gap-1 mb-2 text-[11px] font-black">備考（工程）
-        <input type="text" value="${esc(round.remarks)}" onchange="setRemarks(this.value)" placeholder="例：○○工事開始、ML3-2亡失" class="flex-1 bg-white dark:bg-slate-900 border-2 border-slate-950 dark:border-slate-700 rounded px-2 py-1 text-xs text-blue-700 dark:text-sky-300">
+        <input type="text" value="${esc(round.remarks)}" onchange="setRemarks(this.value)" placeholder="${M.remarksExample}" class="flex-1 bg-white dark:bg-slate-900 border-2 border-slate-950 dark:border-slate-700 rounded px-2 py-1 text-xs text-blue-700 dark:text-sky-300">
     </label>
     ${!C.isDate(round.date) ? '<div class="mb-2 p-2 rounded bg-amber-100 dark:bg-amber-900/40 text-[11px] font-black text-amber-900 dark:text-amber-200">⚠ この回の計測日が未入力です（グラフ・印刷に日付が出ません）。</div>' : ''}
     <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-3">`;
@@ -381,7 +472,7 @@ function viewTable() {
         <div onclick="openEdit('${p.name}')" class="border-2 border-slate-950 dark:border-slate-700 rounded-lg overflow-hidden active:opacity-70 cursor-pointer">
             <div class="flex items-center justify-between px-2 py-1 bg-slate-100 dark:bg-slate-900">
                 <span class="font-black text-sm">${p.no ? p.no + ' ' : ''}${p.name}</span>
-                <span class="text-[10px] font-black text-slate-500">${esc(p.line)}${manual ? '　<span class="text-blue-600 dark:text-sky-400">✎直接入力</span>' : ''}</span>
+                <span class="text-[10px] font-black text-slate-500">${esc(HAS_AUX ? p.line + '・' + p.mark : p.mark)}${manual ? '　<span class="text-blue-600 dark:text-sky-400">✎直接入力</span>' : ''}</span>
             </div>
             <table class="pt-table w-full text-[11px] num">
                 <thead><tr class="text-[9px] text-slate-500 font-sans"><th class="w-9"></th><th class="text-right">計測値 / 初期値 (m)</th><th class="text-right">初期値との差</th><th class="text-right">前回との差</th></tr></thead>
@@ -398,8 +489,23 @@ function viewTable() {
         html += `</tbody></table></div>`;
     });
     html += `</div>
-    <p class="text-[10px] font-bold text-slate-500 mt-2">単位：差は mm（四捨五入）。カードをタップするとその測点からテンキー入力できます。ENTER で X → Y → Z → 次の測点へ進みます。</p>`;
+    <p class="text-[10px] font-bold text-slate-500 mt-2">単位：差は mm（四捨五入）。カードをタップするとその測点からテンキー入力できます。ENTER で ${C.COMPS.map(c => c.toUpperCase()).join(' → ')} → 次の測点へ進みます。</p>`;
     return html;
+}
+
+// この回の最大変位（初期値との差の絶対値が最大の測点）
+function maxText(r, pts) {
+    const best = (comps) => {
+        let b = null;
+        pts.forEach(p => comps.forEach(c => {
+            const d = C.cellCalc(state, r, p, c).dInit;
+            if (C.isNum(d) && (!b || Math.abs(d) > Math.abs(b.d))) b = { d: d, p: p, c: c };
+        }));
+        return b ? `${b.d}mm（${b.p.name} ${b.c.toUpperCase()}）` : null;
+    };
+    const xy = best(['x', 'y']), z = HAS_Z ? best(['z']) : null;
+    if (!xy && !z) return '最大変位 ―';
+    return '最大変位 ' + [xy, z].filter(Boolean).join('・');
 }
 
 function setRemarks(v) {
@@ -531,12 +637,12 @@ function kpPress(key) {
         if (!kpCommit(c)) { kpRender(); return; }
         if (navigator.vibrate) navigator.vibrate(15);
         const ci = C.COMPS.indexOf(c);
-        if (ci < 2) {
+        if (ci < C.COMPS.length - 1) {
             kp.comp = C.COMPS[ci + 1]; kp.fresh = true;
         } else if (kp.idx < kp.list.length - 1) {
             kp.idx++; kpLoad();
         } else {
-            const label = tableKind === 'main' ? '提出18点' : '補助点8点';
+            const label = tableKind === 'main' ? M.mainLabel : '補助点8点';
             closeEdit();
             alert(`🎉 第${state.currentRound}回 ${label}の入力が最後の測点まで終わりました。`);
             return;
@@ -558,7 +664,7 @@ function kpRender() {
         const on = c === kp.comp;
         const v = kpParse(kp.buf[c]);
         let d = null;
-        if (C.isNum(v)) d = C.excelRound0((v - p[c]) * 1000);
+        if (C.isNum(v)) d = C.roundDiff((v - p[c]) * 1000);
         const lv = C.level(d, state.settings, c);
         const shown = kp.buf[c] === '' ? '<span class="text-slate-400 font-sans text-xs">未入力</span>' : esc(kp.buf[c]);
         return `<div onclick="kpSelect('${c}')" class="flex items-center gap-1 rounded-lg border-2 ${on ? 'border-blue-600 ring-2 ring-blue-400 bg-yellow-100 dark:bg-blue-950' : 'border-slate-400 dark:border-slate-700 bg-white dark:bg-slate-950'} px-1 py-0 min-h-[40px] cursor-pointer">
@@ -630,7 +736,7 @@ function viewImport() {
         <span class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800">${sum.notImportedText}</span>
         ${st ? `<span class="px-2 py-1 rounded ${stCls}">${st}</span>` : ''}
     </div>
-    <textarea id="import-text" rows="8" spellcheck="false" placeholder="例）&#10;A01,1,BM-1,-147735.684,-51507.098,8.240,&#10;または&#10;ML1-1,-147795.340,-51456.801,7.291"
+    <textarea id="import-text" rows="8" spellcheck="false" placeholder="例）&#10;${M.importExample}"
         class="w-full num text-[11px] bg-yellow-50 dark:bg-slate-900 border-2 border-red-600 rounded p-1.5">${esc(round.importText)}</textarea>
     <button onclick="runImport()" class="w-full mt-1.5 bg-emerald-600 text-white font-black text-sm py-2.5 rounded border-2 border-emerald-800 active:scale-95">▶ 取込実行</button>
     <div class="flex flex-wrap gap-1.5 mt-1.5">
@@ -638,14 +744,14 @@ function viewImport() {
         <button onclick="pasteClipboard()" class="bg-slate-200 dark:bg-slate-800 font-black text-xs py-2 px-2.5 rounded border-2 border-slate-950 dark:border-slate-700 active:scale-95">📋 貼り付け</button>
         <button onclick="clearImport()" class="ml-auto bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-300 font-black text-xs py-2 px-2.5 rounded border-2 border-red-700 active:scale-95">🗑 やり直し</button>
     </div>
-    <p class="text-[10px] font-bold text-slate-500 mt-1">SIMA（A01,点番,点名,X,Y,Z）・CSV（点名,X,Y,Z）・列分割（タブ区切り）を自動判別。OK＝反映、OK・差大＝反映（値を要確認）、赤表示＝反映しない（直して再取込）、（補助）＝-3点→補助点-3。</p>`;
+    <p class="text-[10px] font-bold text-slate-500 mt-1">SIMA（A01,点番,点名,X,Y,Z）・CSV（点名,X,Y${HAS_Z ? ',Z' : ''}）・列分割（タブ区切り）を自動判別。OK＝反映、OK・差大＝反映（値を要確認）、赤表示＝反映しない（直して再取込）${HAS_AUX ? '、（補助）＝-3点→補助点-3' : '。点名の並び順は問わない'}。</p>`;
 
     const rows = sum.parsed.rows.filter(x => x.raw.trim() !== '');
     if (rows.length) {
         html += `<div class="overflow-x-auto mt-2"><table class="w-full text-[10px] border-collapse">
             <thead><tr class="bg-slate-200 dark:bg-slate-800 font-black">
                 <th class="border border-slate-400 px-1">行</th><th class="border border-slate-400 px-1">認識点名</th>
-                <th class="border border-slate-400 px-1">X</th><th class="border border-slate-400 px-1">Y</th><th class="border border-slate-400 px-1">Z</th>
+                ${C.COMPS.map(c => `<th class="border border-slate-400 px-1">${c.toUpperCase()}</th>`).join('')}
                 <th class="border border-slate-400 px-1">判定</th><th class="border border-slate-400 px-1">本番照合</th></tr></thead><tbody>`;
         rows.forEach(x => {
             const nm = x.point ? x.point.name + (x.kind === '補' ? '（補助）' : '') : x.name;
@@ -654,9 +760,7 @@ function viewImport() {
             html += `<tr>
                 <td class="border border-slate-300 px-1 text-center text-slate-500">${x.lineNo}</td>
                 <td class="border border-slate-300 px-1 font-black">${esc(nm)}</td>
-                <td class="border border-slate-300 px-1 text-right num">${isData ? (C.isNum(x.x) ? x.x.toFixed(3) : '×') : ''}</td>
-                <td class="border border-slate-300 px-1 text-right num">${isData ? (C.isNum(x.y) ? x.y.toFixed(3) : '×') : ''}</td>
-                <td class="border border-slate-300 px-1 text-right num">${isData ? (C.isNum(x.z) ? x.z.toFixed(3) : '×') : ''}</td>
+                ${C.COMPS.map(c => `<td class="border border-slate-300 px-1 text-right num">${isData ? (C.isNum(x[c]) ? x[c].toFixed(3) : '×') : ''}</td>`).join('')}
                 <td class="border border-slate-300 px-1 text-center font-black ${judgeClass(x.judge)}">${esc(x.judge)}</td>
                 <td class="border border-slate-300 px-1 text-center ${ver === '本番で修正' ? 'text-blue-700 dark:text-sky-400 font-black' : 'text-slate-500'}">${ver}</td>
             </tr>`;
@@ -669,16 +773,21 @@ function viewImport() {
     sum.parsed.rows.forEach(x => { if (x.judge.slice(0, 2) === 'OK') okNames[x.point.name] = 1; });
     const missing = C.ALL_POINTS.filter(p => !okNames[p.name]).map(p => p.name + (p.kind === 'aux' ? '(補)' : ''));
     if (sum.parsed.hasRows && missing.length) {
-        html += `<p class="text-[10px] font-bold mt-2 text-slate-600 dark:text-slate-400">未取込の点：${missing.join('、')}<br>※補助点を測らない月は「未取込 8点」でも本番は問題なし。</p>`;
+        html += `<p class="text-[10px] font-bold mt-2 text-slate-600 dark:text-slate-400">未取込の点：${missing.join('、')}${HAS_AUX ? '<br>※補助点を測らない月は「未取込 8点」でも本番は問題なし。' : ''}</p>`;
     }
     html += `<div class="mt-3 pt-2 border-t border-slate-300 dark:border-slate-700 flex flex-wrap gap-1.5">
-        <button onclick="exportSIMA()" class="bg-indigo-600 text-white font-black text-[11px] py-1.5 px-2.5 rounded border-2 border-indigo-800 active:scale-95">📤 第${r}回をSIMA出力（Excel貼付用）</button>
+        ${HAS_AUX ? '' : `<button onclick="copyTSV()" class="bg-indigo-600 text-white font-black text-[11px] py-1.5 px-2.5 rounded border-2 border-indigo-800 active:scale-95">📋 Excelの読取タブ用にコピー</button>`}
+        <button onclick="exportSIMA()" class="bg-indigo-600 text-white font-black text-[11px] py-1.5 px-2.5 rounded border-2 border-indigo-800 active:scale-95">📤 第${r}回をSIMA出力${HAS_AUX ? '（Excel貼付用）' : ''}</button>
     </div>`;
     return html;
 }
 
 function runImport() {
     const text = document.getElementById('import-text').value;
+    // 取込済みの回に別のデータを入れるときは確認（回の選び間違い防止）
+    const cur = state.rounds[state.currentRound - 1];
+    if (cur.importText.trim() !== '' && text.trim() !== cur.importText.trim()
+        && !confirm(`第${state.currentRound}回${cur.date ? '（' + C.fmtSlash(cur.date) + '）' : ''}には取込済みのデータがあります。新しいデータに置き換えますか？\n※次の月の計測なら、キャンセルして上の ▶ で次の回を選んでください。`)) { render(); return; }
     C.applyImport(state, state.currentRound, text);
     saveState();
     render();
@@ -734,7 +843,9 @@ function svgChart(point, opt) {
     const W = opt.w, H = opt.h;
     const pad = { l: 26, r: 8, t: 28, b: 30 };
     const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-    const rg = niceRange([].concat(g.x, g.y, g.z, g.xyP, g.zP));
+    // 管理値が未設定のときは基準線が無いので、全測点で縦軸をそろえて見比べやすくする（最低 ±10mm）
+    const rg = niceRange(g.xyP.some(C.isNum) ? [].concat(g.x, g.y, g.z, g.xyP, g.zP)
+        : C.GRAPH_POINTS.reduce((a, p) => { const q = C.graphSeries(state, p); return a.concat(q.x, q.y, q.z); }, [9.5]));
     const n = g.cats.length;
     const xAt = i => pad.l + (n <= 1 ? pw / 2 : (pw * (i + 0.5)) / n);
     const yAt = v => pad.t + ph * (rg.max - v) / (rg.max - rg.min);
@@ -743,8 +854,11 @@ function svgChart(point, opt) {
     s += `<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`;
     s += `<text x="${W / 2}" y="11" text-anchor="middle" font-size="${fs + 1.5}" font-weight="700" fill="#262626">${esc(point.name)}</text>`;
     // 凡例
-    const lg = [['X', '#2E75B6', ''], ['Y', '#548235', ''], ['Z', '#C55A11', ''], ['XY管理', '#FF0000', '4,2'], ['Z管理', '#843C0C', '1.2,1.2']];
-    let lx = W / 2 - 100;
+    const lg = [['X', '#2E75B6', ''], ['Y', '#548235', '']];
+    if (HAS_Z) lg.push(['Z', '#C55A11', '']);
+    if (g.xyP.some(C.isNum)) lg.push(['XY管理', '#FF0000', '4,2']);
+    if (g.zP.some(C.isNum)) lg.push(['Z管理', '#843C0C', '1.2,1.2']);
+    let lx = W / 2 - (lg.reduce((a, l) => a + (l[0].length > 2 ? 52 : 26), 0) - 10) / 2 - (HAS_Z ? 14 : 0);
     lg.forEach(([t, col, dash]) => {
         s += `<line x1="${lx}" y1="20" x2="${lx + 12}" y2="20" stroke="${col}" stroke-width="1.4" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
         if (!dash) s += `<circle cx="${lx + 6}" cy="20" r="1.8" fill="${col}"/>`;
@@ -784,8 +898,8 @@ function svgChart(point, opt) {
 function viewGraph() {
     const seg = (k, label) => `<button onclick="graphKind='${k}';render()" class="flex-1 py-1.5 text-[11px] font-black rounded border-2 border-slate-950 dark:border-slate-700 ${graphKind === k ? 'bg-slate-900 text-white dark:bg-yellow-400 dark:text-black' : 'bg-white dark:bg-slate-900'}">${label}</button>`;
     const pts = graphKind === 'ml' ? C.GRAPH_POINTS : graphKind === 'bm' ? C.MAIN_POINTS.filter(p => p.line === '計測用BM') : C.AUX_POINTS;
-    let html = `<div class="flex gap-1 mb-2">${seg('ml', 'ML 16点（提出）')}${seg('bm', '計測用BM')}${seg('aux', '補助点-3')}</div>
-    <p class="text-[10px] font-bold text-slate-600 dark:text-slate-400 mb-2">初期値との差（mm）。青＝X（＋北）　緑＝Y（＋東）　橙＝Z（↑上昇）　破線＝XY ±管理値　点線＝Z ±管理値　横軸＝計測日（初期値〜最新の計測済期間）</p>
+    let html = `${HAS_AUX ? `<div class="flex gap-1 mb-2">${seg('ml', 'ML 16点（提出）')}${seg('bm', '計測用BM')}${seg('aux', '補助点-3')}</div>` : ''}
+    <p class="text-[10px] font-bold text-slate-600 dark:text-slate-400 mb-2">初期値との差（mm）。青＝X（＋北）　緑＝Y（＋東）${HAS_Z ? '　橙＝Z（↑上昇）　破線＝XY ±管理値　点線＝Z ±管理値' : (C.isNum(state.settings.xyLimit) ? '　破線＝±管理値' : '')}　横軸＝計測日（初期値〜最新の計測済期間）</p>
     <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">`;
     pts.forEach(p => { html += `<div class="border border-slate-300 rounded bg-white">${svgChart(p, { w: 300, h: 200, fs: 9 })}</div>`; });
     return html + '</div>';
@@ -793,20 +907,27 @@ function viewGraph() {
 
 // ==================== 配置図 ====================
 function viewMap() {
-    return `<div class="text-[11px] font-black mb-1">水辺変状計測基準座標図（2026.10.24 / 全体図 S=1:5000・拡大図 S=1:1500 / A3）</div>
+    const m = M.maps.find(x => x.id === mapKind) || M.maps[0];
+    const seg = M.maps.length < 2 ? '' : `<div class="flex gap-1 mb-2">${M.maps.map(x => `<button onclick="mapKind='${x.id}';mapZoom=1;render()" class="flex-1 py-1.5 text-[11px] font-black rounded border-2 border-slate-950 dark:border-slate-700 ${x.id === m.id ? 'bg-slate-900 text-white dark:bg-yellow-400 dark:text-black' : 'bg-white dark:bg-slate-900'}">${x.label}</button>`).join('')}</div>`;
+    return `${seg}<div class="text-[11px] font-black mb-1">${m.title}</div>
     <div class="flex items-center gap-1.5 mb-2 text-[11px] font-black whitespace-nowrap">
-        <a href="henjo_haichi.pdf" target="_blank" rel="noopener" class="px-2 py-1 rounded border-2 border-red-800 bg-red-600 text-white">📄 PDFを開く</a>
+        ${m.pdf ? `<a href="${m.pdf}" target="_blank" rel="noopener" class="px-2 py-1 rounded border-2 border-red-800 bg-red-600 text-white">📄 PDFを開く</a>` : ''}
         <span class="ml-auto"></span>
         <button onclick="zoomMap(-1)" class="px-3 py-1 rounded border-2 border-slate-950 dark:border-slate-700 bg-slate-200 dark:bg-slate-800">−</button>
         <button onclick="zoomMap(0)" class="px-2 py-1 rounded border-2 border-slate-950 dark:border-slate-700 bg-slate-200 dark:bg-slate-800">全体</button>
         <button onclick="zoomMap(1)" class="px-3 py-1 rounded border-2 border-slate-950 dark:border-slate-700 bg-slate-200 dark:bg-slate-800">＋</button>
     </div>
     <div class="overflow-auto border border-slate-300 rounded bg-white" style="max-height: calc(100dvh - 190px)">
-        <img src="henjo_haichi.jpg" alt="水辺変状計測基準座標図" style="width:${Math.round(mapZoom * 100)}%; max-width:none;">
+        <img src="${m.img}" alt="${m.title}" style="width:${Math.round(mapZoom * 100)}%; max-width:none;">
     </div>
-    <p class="text-[10px] font-bold text-slate-500 mt-1">測点種別：BM-1＝4級基準点（金属鋲）、BM-2＝白鋲（金属標）、ML○-○＝赤鋲・手摺シール。</p>
-    ${mapAreaTable()}`;
+    ${m.id === 'ichizu' ? `<div class="text-[10px] font-bold text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
+        計測実施期間：2026年10月23日〜2028年11月　／　月1回（変位影響がある際は、協議の上頻度決定）　／　計測項目：X・Y・Z（OP）<br>
+        ①〜⑯＝計測管理番号<br>
+        杭種：真鍮鋲＝BM-1・BM-2　／　測量用シール＝${markList('測量用シール')}　／　測量鋲＝${markList('測量鋲')}</div>` : ''}
+    ${m.id === 'kijun' ? mapAreaTable() : ''}
+    ${m.id === 'kui' ? `<p class="text-[10px] font-bold text-slate-600 dark:text-slate-400 mt-2">● ＝測定点設置位置。X(+)＝北、Y(+)＝東（測量座標系）。</p>` : ''}`;
 }
+function markList(mark) { return C.ALL_POINTS.filter(p => p.mark === mark).map(p => p.name).sort().join('、'); }
 // 測点の場所（基準座標図の拡大図ごと）
 const MAP_AREAS = [
     { area: '右上の拡大図（北端）', pts: 'BM-1、ML1-1、ML1-2、ML1-3、ML2-1' },
@@ -817,7 +938,7 @@ const MAP_AREAS = [
 function mapAreaTable() {
     return `<h3 class="font-black text-xs mt-3 mb-1">測点の場所（図中の拡大図）</h3>
     <table class="w-full text-[10px] border-collapse"><tbody>${MAP_AREAS.map(a => `<tr><td class="border border-slate-400 px-1.5 py-1 font-black whitespace-nowrap">${a.area}</td><td class="border border-slate-400 px-1.5 py-1">${a.pts}</td></tr>`).join('')}</tbody></table>
-    <p class="text-[10px] font-bold text-slate-500 mt-1">中央の全体図で各拡大図の範囲を示しています。A3出力で「配置図（全体図）を添付」にチェックすると3枚目に印刷されます。</p>`;
+    <p class="text-[10px] font-bold text-slate-500 mt-1">中央の全体図で各拡大図の範囲を示しています。基準点（MST・MKS など）の座標もこの図にあります。</p>`;
 }
 function zoomMap(d) {
     mapZoom = d === 0 ? 1 : Math.max(1, Math.min(5, mapZoom + d * 0.75));
@@ -827,18 +948,20 @@ function zoomMap(d) {
 // ==================== 管理基準・データ管理 ====================
 function viewSettings() {
     const s = state.settings;
-    const bad = s.xyWarn > s.xyLimit || s.zWarn > s.zLimit;
-    const inp = (k) => `<input type="number" inputmode="decimal" step="any" value="${s[k]}" onchange="setSetting('${k}', this.value)" class="w-20 bg-yellow-200 text-blue-700 border-2 border-slate-950 rounded px-1.5 py-1 text-sm font-black text-right">`;
+    const over = (w, l) => C.isNum(w) && C.isNum(l) && w > l;
+    const bad = over(s.xyWarn, s.xyLimit) || over(s.zWarn, s.zLimit);
+    const unset = !HAS_AUX && !C.isNum(s.xyWarn) && !C.isNum(s.xyLimit);
+    const inp = (k) => `<input type="number" inputmode="decimal" step="any" placeholder="${HAS_AUX ? '' : '未設定'}" value="${s[k] === null ? '' : s[k]}" onchange="setSetting('${k}', this.value)" class="w-20 bg-yellow-200 text-blue-700 border-2 border-slate-950 rounded px-1.5 py-1 text-sm font-black text-right">`;
     let html = `
     <h3 class="font-black text-sm mb-1">管理基準値（初期値との差の絶対値で判定）</h3>
     <table class="text-xs mb-1 border-collapse">
         <thead><tr class="bg-slate-200 dark:bg-slate-800"><th class="border border-slate-400 px-2 py-1">成分</th><th class="border border-slate-400 px-2">注意値(mm)</th><th class="border border-slate-400 px-2">管理値(mm)</th><th class="border border-slate-400 px-2">対象</th></tr></thead>
         <tbody>
             <tr><td class="border border-slate-400 px-2 font-black">XY（水平）</td><td class="border border-slate-400 p-1">${inp('xyWarn')}</td><td class="border border-slate-400 p-1">${inp('xyLimit')}</td><td class="border border-slate-400 px-2 text-[10px]">X行・Y行の「初期値との差」</td></tr>
-            <tr><td class="border border-slate-400 px-2 font-black">Z（鉛直）</td><td class="border border-slate-400 p-1">${inp('zWarn')}</td><td class="border border-slate-400 p-1">${inp('zLimit')}</td><td class="border border-slate-400 px-2 text-[10px]">Z(OP)行の「初期値との差」</td></tr>
+            ${!HAS_Z ? '' : `<tr><td class="border border-slate-400 px-2 font-black">Z（鉛直）</td><td class="border border-slate-400 p-1">${inp('zWarn')}</td><td class="border border-slate-400 p-1">${inp('zLimit')}</td><td class="border border-slate-400 px-2 text-[10px]">Z(OP)行の「初期値との差」</td></tr>`}
         </tbody>
     </table>
-    <p class="text-xs font-black mb-1 ${bad ? 'text-red-600' : 'text-emerald-700 dark:text-emerald-400'}">${bad ? '⚠ 注意値が管理値を上回っています' : '✓ 設定OK'}</p>
+    <p class="text-xs font-black mb-1 ${bad ? 'text-red-600' : unset ? 'text-slate-500' : 'text-emerald-700 dark:text-emerald-400'}">${bad ? '⚠ 注意値が管理値を上回っています' : unset ? '管理基準 未設定（色判定なし。Excel に定めなし）' : '✓ 設定OK'}</p>
     <p class="text-[10px] font-bold text-slate-500 mb-3">値を変更すると管理表の色判定（黄＝注意値以上／赤白＝管理値以上）とグラフの基準線に反映されます。元請・現場の管理基準に合わせて変更してください。</p>
 
     <h3 class="font-black text-sm mb-1">取込チェック</h3>
@@ -855,16 +978,17 @@ function viewSettings() {
     </div>
 
     <h3 class="font-black text-sm mb-1">初期値（${C.fmtSlash(state.initDate)} 計測）</h3>
-    <p class="text-[10px] font-bold text-slate-500 mb-1">水辺変状計測基準座標図（2026.10.24）および Excel 原本の座標値。X＝南北（北が＋）、Y＝東西（東が＋）、Z＝標高（OP）。</p>
+    <p class="text-[10px] font-bold text-slate-500 mb-1">${M.initNote}</p>
     <div class="overflow-x-auto"><table class="text-[10px] num border-collapse w-full">
-        <thead><tr class="bg-slate-200 dark:bg-slate-800 font-sans"><th class="border border-slate-400 px-1">区分</th><th class="border border-slate-400 px-1">測線</th><th class="border border-slate-400 px-1">番号</th><th class="border border-slate-400 px-1">測点名</th><th class="border border-slate-400 px-1">X</th><th class="border border-slate-400 px-1">Y</th><th class="border border-slate-400 px-1">Z (OP)</th></tr></thead><tbody>`;
+        <thead><tr class="bg-slate-200 dark:bg-slate-800 font-sans">${(HAS_AUX ? ['区分', '測線', '番号'] : []).concat('測点名', C.COMPS.map(c => C.COMP_LABEL[c]), '杭種').map(t => `<th class="border border-slate-400 px-1">${t}</th>`).join('')}</tr></thead><tbody>`;
     C.ALL_POINTS.forEach(p => {
-        html += `<tr><td class="border border-slate-300 px-1 font-sans">${p.kind === 'main' ? '提出' : '補助'}</td><td class="border border-slate-300 px-1 font-sans">${esc(p.line)}</td><td class="border border-slate-300 px-1 text-center font-sans">${p.no}</td><td class="border border-slate-300 px-1 font-black">${p.name}</td>
-            <td class="border border-slate-300 px-1 text-right">${f3(p.x)}</td><td class="border border-slate-300 px-1 text-right">${f3(p.y)}</td><td class="border border-slate-300 px-1 text-right">${f3(p.z)}</td></tr>`;
+        const td = (t, cls) => `<td class="border border-slate-300 px-1 ${cls}">${t}</td>`;
+        html += `<tr>${HAS_AUX ? td(p.kind === 'main' ? '提出' : '補助', 'font-sans') + td(esc(p.line), 'font-sans') + td(p.no, 'text-center font-sans') : ''}${td(p.name, 'font-black')}${C.COMPS.map(c => td(f3(p[c]), 'text-right')).join('')}${td(p.mark, 'font-sans whitespace-nowrap')}</tr>`;
     });
     return html + '</tbody></table></div>';
 }
 function setSetting(k, v) {
+    if (!HAS_AUX && k !== 'importDiff' && String(v).trim() === '') { state.settings[k] = null; saveState(); render(); return; }   // 空欄＝未設定
     const n = C.toNumber(v);
     if (!C.isNum(n) || n < 0) { alert('0以上の数値を入力してください。'); render(); return; }
     state.settings[k] = n;
@@ -880,7 +1004,7 @@ function download(name, data, type) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 const today = () => new Date().toISOString().slice(0, 10);
-function backupJSON() { download(`OSR水辺変状計測_backup_${today()}.json`, JSON.stringify({ app: 'henjo', state: state }, null, 2), 'application/json'); }
+function backupJSON() { download(`${M.file}_backup_${today()}.json`, JSON.stringify({ app: M.app, state: state }, null, 2), 'application/json'); }
 function restoreJSON(ev) {
     const file = ev.target.files[0];
     if (!file) return;
@@ -888,28 +1012,42 @@ function restoreJSON(ev) {
     reader.onload = e => {
         try {
             const obj = JSON.parse(e.target.result);
-            if (!obj || obj.app !== 'henjo' || !obj.state) throw new Error('format');
+            if (!obj || obj.app !== M.app || !obj.state) throw new Error('format');
             state = C.normalizeState(obj.state);
+            C.applySeeds(state);   // 古いバックアップにも提出済み Excel の値を補う（入力済みの値は残す）
             saveState();
             render();
             alert('バックアップから復元しました。');
         } catch (err) {
-            alert('変状計測のバックアップファイルではありません。');
+            alert(`「${M.title}」のバックアップファイルではありません。`);
         }
     };
     reader.readAsText(file);
     ev.target.value = '';
 }
-function exportCSV() { download(`OSR水辺変状計測_${today()}.csv`, C.toCSV(state), 'text/csv;charset=utf-8'); }
+function exportCSV() { download(`${M.file}_${today()}.csv`, C.toCSV(state), 'text/csv;charset=utf-8'); }
 function exportSIMA() {
     const r = state.currentRound;
-    download(`OSR水辺変状計測_第${r}回.sim`, C.toSIMA(state, r), 'text/plain;charset=utf-8');
+    download(`${M.file}_第${r}回.sim`, C.toSIMA(state, r), 'text/plain;charset=utf-8');
+}
+// 境界杭 Excel の「読取」タブ（点名・X・Y の横並び）へ貼り付けるためのコピー
+async function copyTSV() {
+    const r = state.currentRound;
+    const t = C.toTSV(state, r);
+    if (!t) { alert(`第${r}回の計測値がありません。`); return; }
+    try {
+        await navigator.clipboard.writeText(t);
+        alert(`第${r}回の ${t.split('\r\n').length}点をコピーしました。Excel の「読取」タブ、第${r}回の枠の点名欄に貼り付けてください。`);
+    } catch (e) {
+        download(`${M.file}_第${r}回.txt`, t, 'text/plain;charset=utf-8');
+    }
 }
 function resetAll() {
     if (!confirm('全36回の計測値・計測日・取込データ・備考を消去します（管理基準は残ります）。元に戻せません。よろしいですか？')) return;
     const keep = state.settings;
     state = C.createState();
     state.settings = keep;
+    state.seedRev = C.latestSeedRev();   // 消去した後に提出データが自動で戻らないように
     saveState();
     render();
 }
@@ -922,6 +1060,8 @@ function openPrint() {
     sel.innerHTML = html;
     sel.value = String(state.printStart || 'latest');
     document.getElementById('print-map').checked = !!state.printMap;
+    document.getElementById('print-map-label').style.display = MODE === 'mizube' ? '' : 'none';
+    document.getElementById('print-title').innerText = M.printTitle;
     renderPrint();
     document.getElementById('print-overlay').classList.remove('hidden');
     applyPrintZoom();
@@ -938,9 +1078,10 @@ function applyPrintZoom() {
 window.addEventListener('resize', () => { if (!document.getElementById('print-overlay').classList.contains('hidden')) applyPrintZoom(); });
 
 function setPrintMap(on) { state.printMap = !!on; saveState(); renderPrint(); }
+// 提出の並び：測点配置図 → 管理表（1/2） → 経年変化グラフ（2/2）
 function renderPrint() {
-    const total = state.printMap ? 3 : 2;
-    document.getElementById('print-pages').innerHTML = printSheetTable(total) + printSheetGraph(total) + (state.printMap ? printSheetMap() : '');
+    document.getElementById('print-pages').innerHTML = MODE === 'kyokai' ? printKyokai()
+        : (state.printMap ? printSheetMap() : '') + printSheetTable(2) + printSheetGraph(2);
 }
 
 function printHeader(start) {
@@ -1051,11 +1192,61 @@ function printSheetGraph(total) {
     return h;
 }
 
-// 3枚目：水辺変状計測基準座標図（全体図・拡大図）。図面の枠・表題欄ごとA3横1枚に配置
+// 変状計測測点配置図。図面の枠・表題欄ごとA3横1枚に配置
 function printSheetMap() {
     return `<div class="a3-page" style="padding:0;">
-        <img src="henjo_haichi.jpg" alt="水辺変状計測基準座標図" style="width:420mm;height:297mm;display:block;object-fit:contain;">
+        <img src="henjo_ichizu.jpg" alt="変状計測測点配置図" style="width:420mm;height:297mm;display:block;object-fit:contain;">
     </div>`;
+}
+
+// 敷地境界杭：Excel「変状計測」タブと同じ様式（表9回分＋測点配置図＋凡例）でA3横1枚
+function printKyokai() {
+    const start = C.printStart(state, state.printStart);
+    const rounds = [];
+    for (let i = 0; i < C.PRINT_COLS; i++) rounds.push(start + i);
+    const asof = C.asOfDate(state);
+    const br = v => (C.isNum(v) ? `(${v})` : '');
+    const fixedW = [11, 4, 12, 5, 5], roundW = [12, 5.2, 5.2, 5];
+    const total = fixedW.concat(...rounds.map(() => roundW)).reduce((a, b) => a + b, 0);
+    const col = w => `<col style="width:${(w / total * 100).toFixed(3)}%">`;
+    const hd = 'font-size:4.6pt;font-weight:400;color:#0070C0;white-space:normal;line-height:1.05;padding:0 0.3mm;';
+    let h = `<div class="a3-page kui">
+    <div class="sheet-title">OSR‐水辺工事に伴う敷地境界杭変状計測</div>
+    <div style="text-align:right;font-size:7.5pt;margin-bottom:0.6mm;">単位：mm</div>
+    <table class="sheet"><colgroup>${fixedW.map(col).join('')}${rounds.map(() => roundW.map(col).join('')).join('')}</colgroup>
+    <tr><td rowspan="3" class="rb g-top"></td><td colspan="4" class="rb g-top">初期値</td>${rounds.map(r => `<td colspan="4" class="rb g-top">第${r}回</td>`).join('')}</tr>
+    <tr><td colspan="4" class="rb">${C.fmtJP(state.initDate)}</td>${rounds.map(r => `<td colspan="4" class="rb">${C.fmtJP(state.rounds[r - 1].date)}</td>`).join('')}</tr>
+    <tr style="height:8.4mm"><td colspan="2">初期値</td><td style="${hd}">（初期値との差）</td><td class="rb" style="${hd}">（前回との差）</td>${rounds.map(() => `<td>計測値</td><td style="${hd}">（初期値との差）</td><td style="${hd}">（前回との差）</td><td class="rb" style="${hd}">（初期値からの変位方向）</td>`).join('')}</tr>`;
+    C.MAIN_POINTS.forEach(p => {
+        C.COMPS.forEach((c, ci) => {
+            const top = ci === 0 ? ' g-top' : '';
+            h += `<tr>${ci === 0 ? `<td rowspan="2" class="rb g-top" style="font-size:9pt;background:#fff;">${p.name}</td>` : ''}
+                <td class="k-${c}${top}">${C.COMP_LABEL[c]}</td><td class="nr k-${c}${top}">${f3(p[c])}</td><td class="k-${c}${top}">(0.0)</td><td class="rb k-${c}${top}">(0.0)</td>`;
+            rounds.forEach(r => {
+                const cc = C.cellCalc(state, r, p, c), lv = lvClass(cc.level);
+                h += `<td class="nr k-${c}${top}">${f3(cc.value)}</td><td class="nr k-${c} ${lv}${top}">${br(cc.dInit)}</td><td class="nr k-${c}${top}">${br(cc.dPrev)}</td><td class="rb k-${c} ${lv}${top}">${cc.dirInit || '-'}</td>`;
+            });
+            h += `</tr>`;
+        });
+    });
+    h += `<tr style="height:9mm"><td class="rb g-top g-bottom">備考（工程）</td><td colspan="4" class="rb g-top g-bottom" style="white-space:normal;">${esc(state.initRemarks)}</td>${rounds.map(r => `<td colspan="4" class="rb g-top g-bottom" style="white-space:normal;">${esc(state.rounds[r - 1].remarks)}</td>`).join('')}</tr>
+    </table>
+    <div style="text-align:right;font-size:7.5pt;font-weight:700;margin-top:1mm;padding-right:10mm;">※表中（初期値からの変位方向）の矢印は、変位のあった方向を示す。</div>
+    <div style="display:flex;gap:16mm;margin-top:1.5mm;">
+        <img src="kyokai_haichi.png" alt="測点配置図" style="width:203mm;height:141mm;display:block;">
+        <div style="flex:1;padding-top:12mm;">
+            <div style="border:1px solid #0070C0;padding:2mm 2.5mm;font-size:9.5pt;line-height:1.75;">敷地境界杭変状計測<br>隣接敷地境界杭を測定点とする。<br>トータルステーションを使用し、影響範囲外にある公共3級基準点から座標計測を行い<b>X・Y</b>を記録する。<br>計測頻度：１回／月</div>
+            <div style="font-size:9.5pt;margin:12mm 0 1.5mm 4mm;">凡例</div>
+            <table style="border-collapse:collapse;font-size:9.5pt;width:88%;text-align:center;">
+                <tr><td style="border:1.2px solid #000;padding:2.2mm;width:28%;">X座標</td><td style="border:1.2px solid #000;">南北方向の変位　↑・↓</td></tr>
+                <tr><td style="border:1.2px solid #000;padding:2.2mm;">Y座標</td><td style="border:1.2px solid #000;">東西方向の変位　←・→</td></tr>
+            </table>
+            ${C.isNum(state.settings.xyWarn) || C.isNum(state.settings.xyLimit) ? `<div style="font-size:8pt;margin-top:2mm;">初期値との差が${C.isNum(state.settings.xyWarn) ? ` ${state.settings.xyWarn}mm以上＝黄` : ''}${C.isNum(state.settings.xyLimit) ? ` ${state.settings.xyLimit}mm以上＝赤` : ''}</div>` : ''}
+        </div>
+    </div>
+    <div class="a3-foot"><span class="co">${asof ? C.fmtJP(asof) + '時点　' : ''}株式会社テクノライン</span></div>
+    </div>`;
+    return h;
 }
 
 function downloadPDF() {
@@ -1070,7 +1261,7 @@ function downloadPDF() {
     const asof = C.asOfDate(state);
     const opt = {
         margin: 0,
-        filename: `OSR水辺変状計測_測点変位管理表_${asof || today()}.pdf`,
+        filename: `${M.file}_測点変位管理表_${asof || today()}.pdf`,
         image: { type: 'jpeg', quality: 0.95 },
         html2canvas: { scale: 2, useCORS: true, logging: false, scrollX: 0, scrollY: 0 },
         jsPDF: { unit: 'mm', format: 'a3', orientation: 'landscape' }
@@ -1100,13 +1291,18 @@ function downloadPDF() {
 }
 
 // ==================== 説明 ====================
-function openHelp() { document.getElementById('help-modal').classList.remove('hidden'); }
+function openHelp() {
+    document.getElementById('help-title').innerText = M.title + ' 取扱説明';
+    Object.keys(MODES).forEach(k => document.getElementById('help-' + k).classList.toggle('hidden', k !== MODE));
+    document.getElementById('help-modal').classList.remove('hidden');
+}
 function closeHelp() { document.getElementById('help-modal').classList.add('hidden'); }
 
 // ==================== 起動 ====================
 window.addEventListener('load', () => {
     applyTheme();
     if (!TABS.some(t => t.id === currentTab)) currentTab = 'table';
+    renderModeSwitch();
     render();
 });
 </script>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'osr-elevation-cache-v7';
+const CACHE_NAME = 'osr-elevation-cache-v8';
 const urlsToCache = [
   './',
   './index.html',
@@ -9,7 +9,10 @@ const urlsToCache = [
   './henjo-core.js',
   './henjo_haichi.jpg',
   './henjo_haichi.pdf',
-  './hyoko_haichi.pdf'
+  './hyoko_haichi.pdf',
+  './henjo_ichizu.jpg',
+  './henjo_ichizu.pdf',
+  './kyokai_haichi.png'
 ];
 
 self.addEventListener('install', event => {

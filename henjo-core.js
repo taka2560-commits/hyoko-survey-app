@@ -1,70 +1,160 @@
 /*
- * 水辺変状計測 計算コア（henjo-core.js）
- * 「20261024_OSR水辺変状計測.xlsx」の数式をそのまま移植したもの。
+ * 変状計測 計算コア（henjo-core.js）
+ * 水辺変状計測（HenjoCore）と敷地境界杭変状計測（KyokaiCore）で共用する。測点・成分・基準などの違いは設定（cfg）で持つ。
+ *
+ * 水辺変状計測：「OSR水辺変状計測.xlsx」の数式をそのまま移植したもの。
  *   - 変状計測 / 補助点-3 タブ ……… 初期値との差・前回との差・変位方向・色判定
  *   - 取込処理（非表示）タブ ……… SIMA / CSV の自動判別と判定（OK / OK・差大 / 点名なし / 重複 / 数値エラー / XY入替? / 対象外行）
  *   - 計測値取込 タブ ……………… 見出し（反映n点 / 未取込n点 / ✓取込完了 等）と本番照合
  *   - 印刷 タブ ………………………… 表示開始回（PRINT_START）
  *   - 経時変化グラフ タブ ………… グラフ用データ（初期〜計測日が入っている最終回）
+ * 敷地境界杭変状計測：「OSR-水辺工事に伴う敷地境界杭変状計測.xlsx」（X・Yのみ、矢印表示、管理基準の設定なし）
+ *   - 変状計測 タブ ………………… 初期値との差・前回との差（ROUND(...*1000,1)）・変位方向（X=↑↓ / Y=→←）
+ *   - 読取 タブ ……………………… 点名・X・Y の貼付（並び順は問わない）
  * 画面（henjo.html）からも Node.js のテストからも使えるよう、DOM には依存しない。
  */
 (function (root) {
     'use strict';
 
-    const ROUND_COUNT = 36;          // 第1回〜第36回（月1回で約3年分）
-    const PRINT_COLS = 6;            // 印刷は6回分
-    const INIT_DATE = '2026-10-23';  // 初期値計測日（変状計測!E4）
-
-    // 管理基準タブの初期値
-    const DEFAULT_SETTINGS = {
-        xyWarn: 10,      // XY_WARN  管理基準!B4
-        xyLimit: 15,     // XY_LIMIT 管理基準!C4
-        zWarn: 5,        // Z_WARN   管理基準!B5
-        zLimit: 10,      // Z_LIMIT  管理基準!C5
-        importDiff: 100  // IMPORT_DIFF 管理基準!B14（差大判定 mm）
+    // ==================== 水辺変状計測の設定 ====================
+    const MIZUBE = {
+        label: 'OSR水辺変状計測',
+        roundCount: 36,            // 第1回〜第36回（月1回で約3年分。計測実施期間は 2026/10/23〜2028年11月）
+        printCols: 6,              // 印刷は6回分
+        initDate: '2026-10-23',    // 初期値計測日（変状計測!E4）
+        comps: ['x', 'y', 'z'],
+        compLabel: { x: 'X', y: 'Y', z: 'Z (OP)' },
+        diffDigits: 0,             // ROUND(...*1000,0)
+        // 変位方向：X・Y は + / − / ±0、Z は ↑ / ↓ / ±0
+        arrows: { x: ['+', '−', '±0'], y: ['+', '−', '±0'], z: ['↑', '↓', '±0'] },
+        // 管理基準タブ
+        settings: {
+            xyWarn: 10,      // XY_WARN  管理基準!B4
+            xyLimit: 15,     // XY_LIMIT 管理基準!C4
+            zWarn: 5,        // Z_WARN   管理基準!B5
+            zLimit: 10,      // Z_LIMIT  管理基準!C5
+            importDiff: 100  // IMPORT_DIFF 管理基準!B14（差大判定 mm）
+        },
+        // 変状計測タブ（提出 18点）: 測線・管理番号・測点名・初期値(X,Y,Z(OP))・杭種（測点配置図の座標一覧より）
+        mainPoints: [
+            { line: '計測用BM', no: '',  name: 'BM-1',  x: -147735.684, y: -51507.098, z: 8.240, mark: '真鍮鋲' },
+            { line: '計測用BM', no: '',  name: 'BM-2',  x: -148242.348, y: -51770.549, z: 4.945, mark: '真鍮鋲' },
+            { line: 'ML1', no: '①', name: 'ML1-1', x: -147795.340, y: -51456.801, z: 7.291, mark: '測量鋲' },
+            { line: 'ML1', no: '②', name: 'ML1-2', x: -147828.754, y: -51457.942, z: 4.176, mark: '測量用シール' },
+            { line: 'ML2', no: '③', name: 'ML2-1', x: -147868.515, y: -51519.946, z: 6.913, mark: '測量鋲' },
+            { line: 'ML2', no: '④', name: 'ML2-2', x: -147890.465, y: -51502.182, z: 4.177, mark: '測量用シール' },
+            { line: 'ML3', no: '⑤', name: 'ML3-1', x: -147968.490, y: -51563.032, z: 6.893, mark: '測量鋲' },
+            { line: 'ML3', no: '⑥', name: 'ML3-2', x: -147968.335, y: -51541.391, z: 4.198, mark: '測量用シール' },
+            { line: 'ML4', no: '⑦', name: 'ML4-1', x: -148044.609, y: -51500.895, z: 6.736, mark: '測量鋲' },
+            { line: 'ML4', no: '⑧', name: 'ML4-2', x: -148032.284, y: -51480.119, z: 4.212, mark: '測量用シール' },
+            { line: 'ML5', no: '⑨', name: 'ML5-1', x: -148111.845, y: -51559.228, z: 6.624, mark: '測量鋲' },
+            { line: 'ML5', no: '⑩', name: 'ML5-2', x: -148120.300, y: -51535.683, z: 4.117, mark: '測量用シール' },
+            { line: 'ML6', no: '⑪', name: 'ML6-1', x: -148159.007, y: -51611.492, z: 8.674, mark: '測量用シール' },
+            { line: 'ML6', no: '⑫', name: 'ML6-2', x: -148185.601, y: -51603.375, z: 3.953, mark: '測量用シール' },
+            { line: 'ML7', no: '⑬', name: 'ML7-1', x: -148224.142, y: -51681.912, z: 8.914, mark: '測量用シール' },
+            { line: 'ML7', no: '⑭', name: 'ML7-2', x: -148244.309, y: -51666.697, z: 3.963, mark: '測量用シール' },
+            { line: 'ML8', no: '⑮', name: 'ML8-1', x: -148274.328, y: -51736.605, z: 8.035, mark: '測量用シール' },
+            { line: 'ML8', no: '⑯', name: 'ML8-2', x: -148297.851, y: -51726.142, z: 4.009, mark: '測量用シール' }
+        ],
+        // 補助点-3タブ（社内管理のみ・提出しない 8点）
+        auxPoints: [
+            { line: 'ML1', no: '補', name: 'ML1-3', x: -147828.648, y: -51458.047, z: 3.147, mark: '測量鋲' },
+            { line: 'ML2', no: '補', name: 'ML2-3', x: -147890.412, y: -51502.265, z: 3.132, mark: '測量鋲' },
+            { line: 'ML3', no: '補', name: 'ML3-3', x: -147966.793, y: -51540.241, z: 3.150, mark: '測量鋲' },
+            { line: 'ML4', no: '補', name: 'ML4-3', x: -148032.580, y: -51480.314, z: 3.156, mark: '測量鋲' },
+            { line: 'ML5', no: '補', name: 'ML5-3', x: -148120.471, y: -51535.906, z: 3.066, mark: '測量鋲' },
+            { line: 'ML6', no: '補', name: 'ML6-3', x: -148185.821, y: -51603.689, z: 2.897, mark: '測量鋲' },
+            { line: 'ML7', no: '補', name: 'ML7-3', x: -148243.303, y: -51665.638, z: 2.912, mark: '測量鋲' },
+            { line: 'ML8', no: '補', name: 'ML8-3', x: -148297.586, y: -51725.786, z: 2.947, mark: '測量鋲' }
+        ],
+        // 提出済み Excel の計測値（計測値取込タブの貼付内容）
+        seeds: [
+            { rev: 1, round: 1, date: '2026-12-07', source: '20261207_OSR水辺変状計測.xlsx', text: [
+                'BM-1,-147735.684,-51507.098,8.240',
+                'BM-2,-148242.344,-51770.550,4.945',
+                'ML1-1,-147795.341,-51456.798,7.289',
+                'ML1-2,-147828.755,-51457.942,4.175',
+                'ML1-3,-147828.650,-51458.044,3.143',
+                'ML2-1,-147868.512,-51519.944,6.912',
+                'ML2-2,-147890.465,-51502.179,4.176',
+                'ML2-3,-147890.413,-51502.265,3.130',
+                'ML3-1,-147968.496,-51563.032,6.893',
+                'ML3-2,-147968.338,-51541.391,4.198',
+                'ML3-3,-147966.796,-51540.238,3.149',
+                'ML4-1,-148044.611,-51500.898,6.736',
+                'ML4-2,-148032.283,-51480.122,4.212',
+                'ML4-3,-148032.578,-51480.316,3.157',
+                'ML5-2,-148120.300,-51535.683,4.117',
+                'ML5-3,-148120.474,-51535.906,3.066',
+                'ML6-2,-148185.600,-51603.375,3.953',
+                'ML6-3,-148185.823,-51603.687,2.898',
+                'ML7-2,-148244.313,-51666.698,3.963',
+                'ML7-3,-148243.305,-51665.636,2.912',
+                'ML8-2,-148297.852,-51726.144,4.009',
+                'ML8-3,-148297.586,-51725.788,2.949',
+                'ML5-1,-148111.845,-51559.228,6.624',
+                'ML6-1,-148159.007,-51611.492,8.674',
+                'ML7-1,-148224.144,-51681.912,8.914',
+                'ML8-1,-148274.327,-51736.604,8.035'
+            ].join('\n') }
+        ]
     };
 
-    // 変状計測タブ（提出 18点）: 測線・管理番号・測点名・初期値(X,Y,Z(OP))
-    const MAIN_POINTS = [
-        { line: '計測用BM', no: '',  name: 'BM-1',  x: -147735.684, y: -51507.098, z: 8.240 },
-        { line: '計測用BM', no: '',  name: 'BM-2',  x: -148242.348, y: -51770.549, z: 4.945 },
-        { line: 'ML1', no: '①', name: 'ML1-1', x: -147795.340, y: -51456.801, z: 7.291 },
-        { line: 'ML1', no: '②', name: 'ML1-2', x: -147828.754, y: -51457.942, z: 4.176 },
-        { line: 'ML2', no: '③', name: 'ML2-1', x: -147868.515, y: -51519.946, z: 6.913 },
-        { line: 'ML2', no: '④', name: 'ML2-2', x: -147890.465, y: -51502.182, z: 4.177 },
-        { line: 'ML3', no: '⑤', name: 'ML3-1', x: -147968.490, y: -51563.032, z: 6.893 },
-        { line: 'ML3', no: '⑥', name: 'ML3-2', x: -147968.335, y: -51541.391, z: 4.198 },
-        { line: 'ML4', no: '⑦', name: 'ML4-1', x: -148044.609, y: -51500.895, z: 6.736 },
-        { line: 'ML4', no: '⑧', name: 'ML4-2', x: -148032.284, y: -51480.119, z: 4.212 },
-        { line: 'ML5', no: '⑨', name: 'ML5-1', x: -148111.845, y: -51559.228, z: 6.624 },
-        { line: 'ML5', no: '⑩', name: 'ML5-2', x: -148120.300, y: -51535.683, z: 4.117 },
-        { line: 'ML6', no: '⑪', name: 'ML6-1', x: -148159.007, y: -51611.492, z: 8.674 },
-        { line: 'ML6', no: '⑫', name: 'ML6-2', x: -148185.601, y: -51603.375, z: 3.953 },
-        { line: 'ML7', no: '⑬', name: 'ML7-1', x: -148224.142, y: -51681.912, z: 8.914 },
-        { line: 'ML7', no: '⑭', name: 'ML7-2', x: -148244.309, y: -51666.697, z: 3.963 },
-        { line: 'ML8', no: '⑮', name: 'ML8-1', x: -148274.328, y: -51736.605, z: 8.035 },
-        { line: 'ML8', no: '⑯', name: 'ML8-2', x: -148297.851, y: -51726.142, z: 4.009 }
-    ];
+    // ==================== 敷地境界杭変状計測の設定 ====================
+    const KYOKAI = {
+        label: 'OSR敷地境界杭変状計測',
+        roundCount: 36,            // Excel は第9回まで。続けて使えるよう第36回まで用意
+        printCols: 9,              // 印刷は9回分（Excel と同じ）
+        initDate: '2026-10-24',    // 変状計測!C4
+        comps: ['x', 'y'],
+        compLabel: { x: 'X', y: 'Y' },
+        diffDigits: 1,             // ROUND(...*1000,1)
+        arrows: { x: ['↑', '↓', '-'], y: ['→', '←', '-'] },
+        // Excel に管理基準の定めが無いため未設定（null）＝色判定なし
+        settings: { xyWarn: null, xyLimit: null, zWarn: null, zLimit: null, importDiff: 100 },
+        mainPoints: [
+            { line: '境界杭', no: '', name: '501', x: -148127.410, y: -51577.330, mark: '境界杭' },
+            { line: '境界杭', no: '', name: 'K42', x: -148158.935, y: -51611.011, mark: '境界杭' },
+            { line: '境界杭', no: '', name: 'B6-80', x: -148158.591, y: -51610.642, mark: '境界杭' },
+            { line: '境界杭', no: '', name: 'B6-43', x: -148161.941, y: -51614.124, mark: '境界杭' },
+            { line: '境界杭', no: '', name: 'B6-42', x: -148180.761, y: -51634.977, mark: '境界杭' },
+            { line: '境界杭', no: '', name: 'B6-41', x: -148194.785, y: -51649.752, mark: '境界杭' },
+            { line: '境界杭', no: '', name: 'B6-40', x: -148275.606, y: -51737.456, mark: '境界杭' },
+            { line: '境界杭', no: '', name: 'K41', x: -148283.625, y: -51751.013, mark: '境界杭' },
+            { line: '境界杭', no: '', name: 'KK2', x: -148283.881, y: -51751.448, mark: '境界杭' }
+        ],
+        auxPoints: [],
+        seeds: [
+            { rev: 1, round: 1, date: '2026-12-07', source: 'OSR-水辺工事に伴う敷地境界杭変状計測.xlsx', text: [
+                '501,-148127.416,-51577.326',
+                'K42,-148158.937,-51611.010',
+                'B6-80,-148158.595,-51610.642',
+                'B6-43,-148161.941,-51614.126',
+                'B6-42,-148180.766,-51634.982',
+                'B6-41,-148194.790,-51649.757',
+                'B6-40,-148275.610,-51737.460',
+                'K41,-148283.627,-51751.015',
+                'KK2,-148283.884,-51751.450'
+            ].join('\n') }
+        ]
+    };
 
-    // 補助点-3タブ（社内管理のみ・提出しない 8点）
-    const AUX_POINTS = [
-        { line: 'ML1', no: '補', name: 'ML1-3', x: -147828.648, y: -51458.047, z: 3.147 },
-        { line: 'ML2', no: '補', name: 'ML2-3', x: -147890.412, y: -51502.265, z: 3.132 },
-        { line: 'ML3', no: '補', name: 'ML3-3', x: -147966.793, y: -51540.241, z: 3.150 },
-        { line: 'ML4', no: '補', name: 'ML4-3', x: -148032.580, y: -51480.314, z: 3.156 },
-        { line: 'ML5', no: '補', name: 'ML5-3', x: -148120.471, y: -51535.906, z: 3.066 },
-        { line: 'ML6', no: '補', name: 'ML6-3', x: -148185.821, y: -51603.689, z: 2.897 },
-        { line: 'ML7', no: '補', name: 'ML7-3', x: -148243.303, y: -51665.638, z: 2.912 },
-        { line: 'ML8', no: '補', name: 'ML8-3', x: -148297.586, y: -51725.786, z: 2.947 }
-    ];
+    function createCore(cfg) {
+
+    const ROUND_COUNT = cfg.roundCount;
+    const PRINT_COLS = cfg.printCols;
+    const INIT_DATE = cfg.initDate;
+    const DEFAULT_SETTINGS = cfg.settings;
+    const MAIN_POINTS = cfg.mainPoints;
+    const AUX_POINTS = cfg.auxPoints;
     MAIN_POINTS.forEach(p => { p.kind = 'main'; });
     AUX_POINTS.forEach(p => { p.kind = 'aux'; });
     const ALL_POINTS = MAIN_POINTS.concat(AUX_POINTS);
     // 経時変化グラフ（16点）＝ 水辺変状計測点 ML1-1〜ML8-2
     const GRAPH_POINTS = MAIN_POINTS.filter(p => p.line !== '計測用BM');
 
-    const COMPS = ['x', 'y', 'z'];
-    const COMP_LABEL = { x: 'X', y: 'Y', z: 'Z (OP)' };
+    const COMPS = cfg.comps;
+    const COMP_LABEL = cfg.compLabel;
 
     // ---------- 状態 ----------
     function emptyRound() {
@@ -81,6 +171,8 @@
             settings: Object.assign({}, DEFAULT_SETTINGS),
             rounds: rounds,
             currentRound: 1,
+            seedRev: 0,          // 反映済みの提出データ（seeds）の版
+            seedConflicts: [],   // アプリの入力値と提出データが食い違い、選択待ちの版
             printStart: 'latest',
             printMap: true
         };
@@ -131,6 +223,12 @@
         return fixed < 0 ? -r : r;
     }
 
+    // 差（mm）の丸め：水辺は ROUND(,0)、境界杭は ROUND(,1)
+    function roundDiff(v) {
+        const k = Math.pow(10, cfg.diffDigits);
+        return excelRound0(v * k) / k;
+    }
+
     // --"文字列"：数値に変換できなければ NaN
     function toNumber(s) {
         if (typeof s === 'number') return isFinite(s) ? s : NaN;
@@ -165,20 +263,20 @@
             : { warn: settings.xyWarn, limit: settings.xyLimit };
     }
 
-    // 変位方向：X・Y は + / − / ±0、Z は ↑ / ↓ / ±0
+    // 変位方向（＋側・−側・変位なし の表示は cfg.arrows）
     function direction(d, comp) {
         if (!isNum(d)) return '';
-        if (comp === 'z') return d > 0 ? '↑' : d < 0 ? '↓' : '±0';
-        return d > 0 ? '+' : d < 0 ? '−' : '±0';
+        const a = cfg.arrows[comp];
+        return d > 0 ? a[0] : d < 0 ? a[1] : a[2];
     }
 
-    // 色判定：ABS(初期値との差) >= 管理値 → 赤、>= 注意値 → 黄
+    // 色判定：ABS(初期値との差) >= 管理値 → 赤、>= 注意値 → 黄（基準が未設定なら判定しない）
     function level(d, settings, comp) {
         if (!isNum(d)) return '';
         const lim = limitsFor(settings, comp);
         const a = Math.abs(d);
-        if (a >= lim.limit) return 'limit';
-        if (a >= lim.warn) return 'warn';
+        if (isNum(lim.limit) && a >= lim.limit) return 'limit';
+        if (isNum(lim.warn) && a >= lim.warn) return 'warn';
         return '';
     }
 
@@ -193,12 +291,12 @@
         const init = point[comp];
         let dInit = null, dPrev = null;
         if (value !== null) {
-            dInit = excelRound0((value - init) * 1000);
+            dInit = roundDiff((value - init) * 1000);
             if (roundNo === 1) {
-                dPrev = isNum(init) ? excelRound0((value - init) * 1000) : null;
+                dPrev = isNum(init) ? roundDiff((value - init) * 1000) : null;
             } else {
                 const prev = getValue(state, roundNo - 1, point.name, comp);
-                dPrev = prev !== null ? excelRound0((value - prev) * 1000) : null;
+                dPrev = prev !== null ? roundDiff((value - prev) * 1000) : null;
             }
         }
         return {
@@ -309,13 +407,14 @@
             if (r.type === '') { r.judge = ''; return; }
             if (r.type === '対象外') { r.judge = '対象外行'; return; }
             if (r.name === '' || !r.point) { r.judge = '点名なし'; return; }
-            if (!(isNum(r.x) && isNum(r.y) && isNum(r.z))) { r.judge = '数値エラー'; return; }
+            if (!COMPS.every(c => isNum(r[c]))) { r.judge = '数値エラー'; return; }
             if (nameCount[r.name.toUpperCase()] > 1) { r.judge = '重複'; return; }
             const p = r.point;
             if (Math.abs(r.x - p.y) < 1 && Math.abs(r.y - p.x) < 1) { r.judge = 'XY入替?'; return; }
-            const maxDiff = Math.max(Math.abs(r.x - p.x), Math.abs(r.y - p.y), Math.abs(r.z - p.z)) * 1000;
+            const maxDiff = Math.max.apply(null, COMPS.map(c => Math.abs(r[c] - p[c]))) * 1000;
             r.judge = maxDiff > settings.importDiff ? 'OK・差大' : 'OK';
-            okMap[p.name] = { x: r.x, y: r.y, z: r.z };
+            okMap[p.name] = {};
+            COMPS.forEach(c => { okMap[p.name][c] = r[c]; });
             okCount++;
             if (r.judge === 'OK・差大') diffCount++;
         });
@@ -376,7 +475,8 @@
         const res = parseImport(round.importText, state.settings);
         if (res.okMap[name]) {
             round.values[name] = Object.assign({}, res.okMap[name]);
-            round.src[name] = { x: 'import', y: 'import', z: 'import' };
+            round.src[name] = {};
+            COMPS.forEach(c => { round.src[name][c] = 'import'; });
         }
     }
 
@@ -384,9 +484,10 @@
     function verifyRow(state, roundNo, row) {
         if (row.judge.slice(0, 2) !== 'OK') return '';
         const p = row.point;
-        const cur = COMPS.map(c => getValue(state, roundNo, p.name, c));
-        if (cur.some(v => v === null)) return '本番で修正';
-        const same = Math.abs(cur[0] - row.x) < 0.0005 && Math.abs(cur[1] - row.y) < 0.0005 && Math.abs(cur[2] - row.z) < 0.0005;
+        const same = COMPS.every(c => {
+            const v = getValue(state, roundNo, p.name, c);
+            return v !== null && Math.abs(v - row[c]) < 0.0005;
+        });
         return same ? '反映済' : '本番で修正';
     }
 
@@ -418,6 +519,62 @@
         };
     }
 
+    // ---------- 提出済み Excel の計測値（seeds）の反映 ----------
+
+    // アプリの値と提出データの比較：empty=未入力 / partial=一部のみ入力(値は一致) / same=一致 / diff=食い違い
+    function compareSeed(state, sd) {
+        const round = state.rounds[sd.round - 1];
+        const ok = parseImport(sd.text, state.settings).okMap;
+        const diffs = [];
+        let has = 0, missing = 0;
+        ALL_POINTS.forEach(p => COMPS.forEach(c => {
+            if (!ok[p.name]) return;
+            const cur = getValue(state, sd.round, p.name, c);
+            const manual = (round.src[p.name] || {})[c] === 'manual';
+            if (cur === null && !manual) { missing++; return; }
+            has++;
+            if (cur === null || Math.abs(cur - ok[p.name][c]) >= 0.0005) diffs.push({ name: p.name, comp: c, app: cur, excel: ok[p.name][c] });
+        }));
+        const dateDiff = isDate(round.date) && round.date !== sd.date;
+        let kind;
+        if (diffs.length || dateDiff || (!has && round.importText.trim() !== '')) kind = 'diff';
+        else if (!has) kind = 'empty';
+        else kind = (missing || !isDate(round.date)) ? 'partial' : 'same';
+        return { kind: kind, diffs: diffs, dateDiff: dateDiff, appDate: round.date };
+    }
+
+    // 未反映の提出データを反映する。入力済みの値は上書きせず、食い違う場合は seedConflicts に残して画面で選んでもらう
+    function applySeeds(state) {
+        const applied = [];
+        (cfg.seeds || []).forEach(sd => {
+            if ((state.seedRev || 0) >= sd.rev) return;
+            const kind = compareSeed(state, sd).kind;
+            if (kind === 'diff') {
+                state.seedConflicts = (state.seedConflicts || []).concat(sd.rev);
+            } else if (kind !== 'same') {
+                state.rounds[sd.round - 1].date = sd.date;
+                applyImport(state, sd.round, sd.text);
+                applied.push(sd);
+            }
+        });
+        state.seedRev = latestSeedRev();
+        return applied;
+    }
+    function latestSeedRev() { return (cfg.seeds || []).reduce((m, sd) => Math.max(m, sd.rev), 0); }
+    function findSeed(rev) { return (cfg.seeds || []).find(sd => sd.rev === rev) || null; }
+
+    // 食い違いの解決：useExcel=true なら回の値・計測日を提出データに置き換える（備考は残す）
+    function resolveSeed(state, rev, useExcel) {
+        const sd = findSeed(rev);
+        if (sd && useExcel) {
+            const round = state.rounds[sd.round - 1];
+            round.values = {}; round.src = {}; round.importText = '';
+            round.date = sd.date;
+            applyImport(state, sd.round, sd.text);
+        }
+        state.seedConflicts = (state.seedConflicts || []).filter(r => r !== rev);
+    }
+
     // ---------- 経時変化グラフ ----------
 
     /**
@@ -436,8 +593,9 @@
             const date = k === 0 ? state.initDate : state.rounds[k - 1].date;
             const has = isDate(date);
             cats.push(has ? fmtYYMD(date) : '');
-            xyP.push(has ? s.xyLimit : null); xyM.push(has ? -s.xyLimit : null);
-            zP.push(has ? s.zLimit : null); zM.push(has ? -s.zLimit : null);
+            const xyOn = has && isNum(s.xyLimit), zOn = has && isNum(s.zLimit) && COMPS.indexOf('z') >= 0;
+            xyP.push(xyOn ? s.xyLimit : null); xyM.push(xyOn ? -s.xyLimit : null);
+            zP.push(zOn ? s.zLimit : null); zM.push(zOn ? -s.zLimit : null);
             COMPS.forEach((c, ci) => {
                 let v = null;
                 if (has) {
@@ -460,15 +618,23 @@
 
     // SIMA 形式（Excel の「計測値取込」タブへそのまま貼り付け可能）
     function toSIMA(state, roundNo) {
-        const lines = ['G00,01,OSR水辺変状計測 第' + roundNo + '回,', 'Z00,座標データ,', 'A00,'];
+        const lines = ['G00,01,' + cfg.label + ' 第' + roundNo + '回,', 'Z00,座標データ,', 'A00,'];
         let n = 1;
         ALL_POINTS.forEach(p => {
             const v = COMPS.map(c => getValue(state, roundNo, p.name, c));
             if (v.some(a => a === null)) return;
-            lines.push(['A01', n++, p.name, v[0].toFixed(3), v[1].toFixed(3), v[2].toFixed(3), ''].join(','));
+            lines.push(['A01', n++, p.name, v[0].toFixed(3), v[1].toFixed(3), v.length > 2 ? v[2].toFixed(3) : '', ''].join(','));
         });
         lines.push('A99,');
         return lines.join('\r\n') + '\r\n';
+    }
+
+    // 点名・X・Y(・Z) のタブ区切り（境界杭 Excel の「読取」タブへそのまま貼り付け可能）
+    function toTSV(state, roundNo) {
+        return ALL_POINTS.map(p => {
+            const v = COMPS.map(c => getValue(state, roundNo, p.name, c));
+            return v.some(a => a === null) ? null : [p.name].concat(v.map(a => a.toFixed(3))).join('\t');
+        }).filter(l => l !== null).join('\r\n');
     }
 
     function csvCell(v) {
@@ -500,17 +666,24 @@
         return '﻿' + out.join('\r\n') + '\r\n';
     }
 
-    const api = {
+    return {
+        CONFIG: cfg,
         ROUND_COUNT, PRINT_COLS, INIT_DATE, DEFAULT_SETTINGS,
         MAIN_POINTS, AUX_POINTS, ALL_POINTS, GRAPH_POINTS, COMPS, COMP_LABEL,
         createState, normalizeState, emptyRound,
-        toHalfWidth, excelTrim, excelRound0, toNumber, isNum, isDate, findPoint,
+        toHalfWidth, excelTrim, excelRound0, roundDiff, toNumber, isNum, isDate, findPoint,
         getValue, cellCalc, direction, level, limitsFor,
         measuredCount, asOfDate, printStart, roundAlerts,
         splitFields, parseImport, applyImport, setManual, revertToImport, verifyRow, importSummary,
-        graphSeries, fmtSlash, fmtJP, fmtYYMD, toSIMA, toCSV
+        compareSeed, applySeeds, resolveSeed, findSeed, latestSeedRev,
+        graphSeries, fmtSlash, fmtJP, fmtYYMD, toSIMA, toTSV, toCSV
     };
 
-    if (typeof module !== 'undefined' && module.exports) module.exports = api;
-    else root.HenjoCore = api;
+    } // createCore
+
+    const HenjoCore = createCore(MIZUBE);
+    const KyokaiCore = createCore(KYOKAI);
+
+    if (typeof module !== 'undefined' && module.exports) module.exports = Object.assign({ KyokaiCore: KyokaiCore }, HenjoCore);
+    else { root.HenjoCore = HenjoCore; root.KyokaiCore = KyokaiCore; }
 })(typeof window !== 'undefined' ? window : this);
